@@ -22,7 +22,8 @@ import {
   Building2,
   ImagePlus,
   Link2,
-  UserSquare2
+  UserSquare2,
+  Layers
 } from 'lucide-react';
 import {
   useCompetition,
@@ -66,7 +67,11 @@ export default function AdminPortalPage({ onBackToHome }: AdminPortalPageProps) 
     clearCloudSyncWarning,
     dynamicStudentBody,
     updateStudentBodyMember,
-    uploadStudentBodyImage
+    uploadStudentBodyImage,
+    hackathonStreams,
+    updateHackathonStream,
+    uploadHackathonStreamImage,
+    uploadHackathonStreamRulebook
   } = useCompetition();
 
   const { currentUser, isAdmin, userProfile, signIn, signOut } = useAuth();
@@ -175,6 +180,20 @@ export default function AdminPortalPage({ onBackToHome }: AdminPortalPageProps) 
   const [customRulebookNameInput, setCustomRulebookNameInput] = useState('');
   const [rulebookUrlInput, setRulebookUrlInput] = useState('');
   const [logoUrlInput, setLogoUrlInput] = useState('');
+
+  // Hackathon Streams local editing state
+  const [streamNameInputs, setStreamNameInputs] = useState<Record<string, string>>({});
+  const [streamImageUrlInputs, setStreamImageUrlInputs] = useState<Record<string, string>>({});
+  const [streamRulebookUrlInputs, setStreamRulebookUrlInputs] = useState<Record<string, string>>({});
+  const [streamRulebookNameInputs, setStreamRulebookNameInputs] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const nextNames: Record<string, string> = {};
+    hackathonStreams.forEach(s => {
+      nextNames[s.id] = s.name;
+    });
+    setStreamNameInputs(nextNames);
+  }, [hackathonStreams]);
 
   const moduleLabel = (moduleId: string) => modules.find(m => m.id === moduleId)?.title || moduleId;
   const selectedModule = modules.find(m => m.id === uploadSelectedModule);
@@ -391,6 +410,43 @@ export default function AdminPortalPage({ onBackToHome }: AdminPortalPageProps) 
     reader.readAsDataURL(file);
   };
 
+  const handleStreamImageUpload = (streamId: string, streamLabel: string, e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (isOversizedUpload(file)) {
+      alert(`That image is ${formatFileSize(file.size)}. Uploads are limited to ${MAX_ASSET_UPLOAD_KB} KB because each asset is stored inside a single database document. Please compress the image, or paste an external image URL instead.`);
+      e.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      await uploadHackathonStreamImage(streamId, event.target?.result as string);
+      setSaveSuccessMessage(`Picture updated for ${streamLabel} — now live in the Hackathon module and registration form.`);
+      setTimeout(() => setSaveSuccessMessage(null), 3500);
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleStreamRulebookUpload = (streamId: string, streamLabel: string, e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const sizeLabel = formatFileSize(file.size);
+    if (isOversizedUpload(file)) {
+      alert(`That PDF is ${sizeLabel}. Inline uploads are limited to ${MAX_ASSET_UPLOAD_KB} KB. Host the PDF externally (Google Drive, university website, Dropbox) and paste the link into the "Rulebook PDF link" field instead.`);
+      e.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      await uploadHackathonStreamRulebook(streamId, event.target?.result as string, file.name, sizeLabel);
+      setSaveSuccessMessage(`Rulebook "${file.name}" published for ${streamLabel}.`);
+      setTimeout(() => setSaveSuccessMessage(null), 3500);
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
   const handleResendEmail = async (id: string) => {
     const sent = await resendEmailForRegistration(id);
     if (sent) {
@@ -400,7 +456,7 @@ export default function AdminPortalPage({ onBackToHome }: AdminPortalPageProps) 
   };
 
   const exportCSV = () => {
-    const headers = ['Reg ID', 'Type', 'Team / Applicant Name', 'Modules / Role', 'Leader / Candidate', 'Phone', 'Email', 'University', 'City', 'Status', 'Timestamp'];
+    const headers = ['Reg ID', 'Type', 'Team / Applicant Name', 'Modules / Role', 'Hackathon Stream', 'Problem Statement', 'Leader / Candidate', 'Phone', 'Email', 'University', 'City', 'Status', 'Timestamp'];
     const rows = registrations.map(item => {
       if (item.type === 'team') {
         const t = item as TeamRegistrationData;
@@ -409,6 +465,8 @@ export default function AdminPortalPage({ onBackToHome }: AdminPortalPageProps) 
           'Team',
           `"${t.teamName}"`,
           `"${t.selectedModules.join('; ')}"`,
+          `"${(t.hackathonStreamName || '').replace(/"/g, '""')}"`,
+          `"${(t.hackathonProblemStatement || '').replace(/"/g, '""')}"`,
           `"${t.leader.fullName}"`,
           `"${t.leader.phone}"`,
           `"${t.leader.email}"`,
@@ -424,6 +482,8 @@ export default function AdminPortalPage({ onBackToHome }: AdminPortalPageProps) 
           'Ambassador',
           `"${a.fullName}"`,
           '"Campus Ambassador"',
+          '""',
+          '""',
           `"${a.fullName}"`,
           `"${a.phone}"`,
           `"${a.email}"`,
@@ -685,6 +745,18 @@ export default function AdminPortalPage({ onBackToHome }: AdminPortalPageProps) 
             >
               <UserSquare2 className="w-4 h-4" />
               <span>Student Body</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('hackathonStreams')}
+              className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all cursor-pointer ${
+                activeTab === 'hackathonStreams'
+                  ? 'bg-orange-600 text-white shadow-md'
+                  : 'bg-[#160c07] text-stone-400 border border-amber-950/60 hover:text-white'
+              }`}
+            >
+              <Layers className="w-4 h-4" />
+              <span>Hackathon Streams</span>
             </button>
           </div>
 
@@ -1191,10 +1263,256 @@ export default function AdminPortalPage({ onBackToHome }: AdminPortalPageProps) 
           )}
 
 
-        </>
-      )}
+          {/* TAB 5: HACKATHON STREAMS MANAGEMENT */}
+          {activeTab === 'hackathonStreams' && (
+            <div className="space-y-6">
+              <div>
+                <h3 className="font-display text-xl font-bold uppercase text-white">
+                  Hackathon Streams (3 Streams)
+                </h3>
+                <p className="text-xs text-stone-400">
+                  Update the name, picture, and rulebook PDF/link for each Hackathon stream. Until updated, streams display &ldquo;Coming Soon&rdquo;.
+                </p>
+              </div>
 
-      {activeTab === 'studentBody' && (
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {hackathonStreams.map((stream) => {
+                  const nameDraft = streamNameInputs[stream.id] ?? stream.name;
+                  const imageUrlDraft = streamImageUrlInputs[stream.id] ?? '';
+                  const rulebookUrlDraft = streamRulebookUrlInputs[stream.id] ?? '';
+                  const rulebookNameDraft = streamRulebookNameInputs[stream.id] ?? '';
+
+                  return (
+                    <div
+                      key={stream.id}
+                      className="p-5 rounded-2xl bg-[#170e08] border border-amber-950/80 space-y-5 flex flex-col"
+                    >
+                      <div className="flex items-center justify-between gap-2 border-b border-amber-950/70 pb-3">
+                        <div className="flex items-center gap-2">
+                          <div className="p-2 rounded-xl bg-purple-600/20 text-purple-400 border border-purple-500/30">
+                            <Layers className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <h4 className="font-display font-black text-base uppercase text-white">
+                              {stream.label}
+                            </h4>
+                            <span className="text-[11px] text-orange-400 font-semibold">
+                              {stream.name || 'Coming Soon'}
+                            </span>
+                          </div>
+                        </div>
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                          stream.rulebookUrl
+                            ? 'bg-emerald-950 text-emerald-400 border border-emerald-800/50'
+                            : 'bg-amber-950 text-amber-300 border border-amber-800/50'
+                        }`}>
+                          {stream.rulebookUrl ? 'Rulebook Live' : 'Coming Soon'}
+                        </span>
+                      </div>
+
+                      {/* Stream Name */}
+                      <div className="space-y-2">
+                        <label className="block text-xs font-semibold text-stone-300">
+                          Stream Name
+                        </label>
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={nameDraft}
+                            onChange={(e) =>
+                              setStreamNameInputs(prev => ({ ...prev, [stream.id]: e.target.value }))
+                            }
+                            placeholder="Coming Soon"
+                            className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#120804] border border-amber-950 text-xs text-stone-100 focus:outline-none focus:border-orange-500"
+                          />
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const cleaned = (streamNameInputs[stream.id] ?? '').trim() || 'Coming Soon';
+                              await updateHackathonStream(stream.id, { name: cleaned });
+                              setSaveSuccessMessage(`${stream.label} renamed to "${cleaned}".`);
+                              setTimeout(() => setSaveSuccessMessage(null), 3000);
+                            }}
+                            className="px-3 py-2 rounded-xl bg-orange-600/20 hover:bg-orange-600/40 text-orange-400 border border-orange-500/40 text-xs font-bold flex items-center gap-1 shrink-0 cursor-pointer"
+                          >
+                            <Save className="w-3.5 h-3.5" />
+                            <span>Save</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Stream Picture */}
+                      <div className="space-y-2.5 pt-3 border-t border-amber-950/70">
+                        <label className="block text-xs font-semibold text-stone-300">
+                          Stream Picture (max {MAX_ASSET_UPLOAD_KB} KB)
+                        </label>
+
+                        <div className="relative h-32 w-full rounded-xl overflow-hidden border border-amber-950 bg-[#120804]">
+                          {stream.imageUrl ? (
+                            <img
+                              src={stream.imageUrl}
+                              alt={`${stream.label} preview`}
+                              className="w-full h-full object-cover"
+                              referrerPolicy="no-referrer"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex flex-col items-center justify-center text-stone-500 gap-1">
+                              <ImageIcon className="w-5 h-5 opacity-60" />
+                              <span className="text-[11px]">No picture uploaded yet</span>
+                            </div>
+                          )}
+                        </div>
+
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => handleStreamImageUpload(stream.id, stream.label, e)}
+                          className="block w-full text-[11px] text-stone-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-orange-600 file:text-white hover:file:bg-orange-500 cursor-pointer"
+                        />
+
+                        <div className="flex gap-2">
+                          <input
+                            type="url"
+                            value={imageUrlDraft}
+                            onChange={(e) =>
+                              setStreamImageUrlInputs(prev => ({ ...prev, [stream.id]: e.target.value }))
+                            }
+                            placeholder="Or paste image URL..."
+                            className="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-[#120804] border border-amber-950 text-xs text-stone-200 focus:outline-none focus:border-orange-500"
+                          />
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const url = imageUrlDraft.trim();
+                              if (!url) return;
+                              await uploadHackathonStreamImage(stream.id, url);
+                              setStreamImageUrlInputs(prev => ({ ...prev, [stream.id]: '' }));
+                              setSaveSuccessMessage(`Picture URL saved for ${stream.label}.`);
+                              setTimeout(() => setSaveSuccessMessage(null), 3000);
+                            }}
+                            className="px-3 py-1.5 rounded-xl bg-[#2b170f] hover:bg-[#381f14] border border-amber-800/60 text-xs font-bold text-stone-200 shrink-0 cursor-pointer"
+                          >
+                            Apply
+                          </button>
+                        </div>
+
+                        {stream.imageUrl && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await uploadHackathonStreamImage(stream.id, null);
+                              setSaveSuccessMessage(`Removed picture for ${stream.label}.`);
+                              setTimeout(() => setSaveSuccessMessage(null), 3000);
+                            }}
+                            className="text-[11px] text-red-400 hover:text-red-300 underline cursor-pointer"
+                          >
+                            Remove picture
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Stream Rulebook */}
+                      <div className="space-y-2.5 pt-3 border-t border-amber-950/70">
+                        <label className="block text-xs font-semibold text-stone-300">
+                          Stream Rulebook
+                        </label>
+
+                        <div className="p-3 rounded-xl bg-[#120804] border border-amber-950 text-xs">
+                          <span className="text-stone-500 block text-[10px] uppercase font-bold">Published File</span>
+                          <strong className="text-stone-200 break-all">
+                            {stream.rulebookUrl
+                              ? (stream.rulebookFileName || `${stream.id}-rulebook.pdf`)
+                              : 'Coming Soon (no rulebook uploaded)'}
+                          </strong>
+                          {stream.rulebookSize && (
+                            <span className="text-[10px] text-stone-500 block mt-0.5">
+                              Size: {stream.rulebookSize}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex gap-2">
+                          <input
+                            type="url"
+                            value={rulebookUrlDraft}
+                            onChange={(e) =>
+                              setStreamRulebookUrlInputs(prev => ({ ...prev, [stream.id]: e.target.value }))
+                            }
+                            placeholder="Paste rulebook PDF link..."
+                            className="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-[#120804] border border-amber-950 text-xs text-stone-200 focus:outline-none focus:border-orange-500"
+                          />
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const url = rulebookUrlDraft.trim();
+                              if (!url) return;
+                              await uploadHackathonStreamRulebook(stream.id, url);
+                              setStreamRulebookUrlInputs(prev => ({ ...prev, [stream.id]: '' }));
+                              setSaveSuccessMessage(`Rulebook link published for ${stream.label}.`);
+                              setTimeout(() => setSaveSuccessMessage(null), 3000);
+                            }}
+                            className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white text-xs font-bold shrink-0 cursor-pointer"
+                          >
+                            Publish
+                          </button>
+                        </div>
+
+                        <input
+                          type="file"
+                          accept=".pdf,.doc,.docx"
+                          onChange={(e) => handleStreamRulebookUpload(stream.id, stream.label, e)}
+                          className="block w-full text-[11px] text-stone-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-orange-600 file:text-white hover:file:bg-orange-500 cursor-pointer"
+                        />
+
+                        {stream.rulebookUrl && (
+                          <div className="space-y-2 pt-1">
+                            <div className="flex gap-2">
+                              <input
+                                type="text"
+                                value={rulebookNameDraft}
+                                onChange={(e) =>
+                                  setStreamRulebookNameInputs(prev => ({ ...prev, [stream.id]: e.target.value }))
+                                }
+                                placeholder="Custom file title..."
+                                className="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-[#120804] border border-amber-950 text-xs text-stone-200 focus:outline-none focus:border-orange-500"
+                              />
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const title = rulebookNameDraft.trim();
+                                  if (!title) return;
+                                  await updateHackathonStream(stream.id, { rulebookFileName: title });
+                                  setStreamRulebookNameInputs(prev => ({ ...prev, [stream.id]: '' }));
+                                  setSaveSuccessMessage(`Rulebook display name updated for ${stream.label}.`);
+                                  setTimeout(() => setSaveSuccessMessage(null), 3000);
+                                }}
+                                className="px-3 py-1.5 rounded-xl bg-[#2b170f] hover:bg-[#381f14] border border-amber-800/60 text-xs font-bold text-stone-200 shrink-0 cursor-pointer"
+                              >
+                                Rename
+                              </button>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await uploadHackathonStreamRulebook(stream.id, null);
+                                setSaveSuccessMessage(`Removed rulebook for ${stream.label} — now shows "Coming Soon".`);
+                                setTimeout(() => setSaveSuccessMessage(null), 3000);
+                              }}
+                              className="text-[11px] text-red-300 hover:text-red-200 underline cursor-pointer"
+                            >
+                              Remove rulebook
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'studentBody' && (
         <div className="space-y-6">
           <div className="flex items-center justify-between">
             <div>
@@ -1302,6 +1620,9 @@ export default function AdminPortalPage({ onBackToHome }: AdminPortalPageProps) 
         </div>
       )}
 
+        </>
+      )}
+
       {/* DETAILED DOSSIER MODAL */}
       {viewingDetailItem && (
         <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-in fade-in">
@@ -1337,6 +1658,17 @@ export default function AdminPortalPage({ onBackToHome }: AdminPortalPageProps) 
                     <div>Members: <strong>{(viewingDetailItem as TeamRegistrationData).memberCount}</strong></div>
                     {(viewingDetailItem as TeamRegistrationData).promoCode && (
                       <div className="sm:col-span-2">Promo Code: <strong className="text-emerald-400">{(viewingDetailItem as TeamRegistrationData).promoCode}</strong></div>
+                    )}
+                    {(viewingDetailItem as TeamRegistrationData).hackathonStreamName && (
+                      <div className="sm:col-span-2">
+                        Hackathon Stream: <strong className="text-purple-300">{(viewingDetailItem as TeamRegistrationData).hackathonStreamName}</strong>
+                      </div>
+                    )}
+                    {(viewingDetailItem as TeamRegistrationData).hackathonProblemStatement && (
+                      <div className="sm:col-span-2 mt-1 p-2.5 rounded-lg bg-[#1c100a] border border-amber-950/70">
+                        <span className="text-stone-400 block text-[10px] uppercase font-bold mb-0.5">Chosen Problem Statement</span>
+                        <p className="text-stone-100 leading-relaxed whitespace-pre-wrap">{(viewingDetailItem as TeamRegistrationData).hackathonProblemStatement}</p>
+                      </div>
                     )}
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1.5">

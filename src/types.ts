@@ -34,6 +34,17 @@ export interface CompetitionModule {
   };
 }
 
+export interface HackathonStream {
+  id: 'stream-1' | 'stream-2' | 'stream-3';
+  label: string;
+  name: string;
+  imageUrl?: string | null;
+  rulebookFileName?: string | null;
+  rulebookUrl?: string | null;
+  rulebookSize?: string | null;
+  rulebookUpdatedAt?: string | null;
+}
+
 export interface StudentBodyMember {
   id: string;
   role: string;
@@ -71,6 +82,9 @@ export interface TeamRegistrationData {
   members: TeamMember[];
   declarationAccepted: boolean;
   ambassadorCode?: string;
+  hackathonStreamId?: string;
+  hackathonStreamName?: string;
+  hackathonProblemStatement?: string;
   status: 'Pending Review' | 'Verified' | 'Approved' | 'Rejected' | 'Deleted';
 }
 

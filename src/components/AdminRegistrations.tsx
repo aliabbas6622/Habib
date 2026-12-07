@@ -174,6 +174,9 @@ export default function AdminRegistrations({
               {isTeam && modulesForTeam.length > 0 && (
                 <span className="text-stone-300">Modules: <strong className="text-orange-300">{modulesForTeam.join(', ')}</strong></span>
               )}
+              {isTeam && team.hackathonStreamName && (
+                <span className="text-stone-300">Stream: <strong className="text-purple-300">{team.hackathonStreamName}</strong></span>
+              )}
             </div>
           </div>
         </div>

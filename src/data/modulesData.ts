@@ -5,7 +5,6 @@ import robowarsImg from '../assets/images/robowars_combat_1789497570448.jpg';
 import roboSoccerImg from '../assets/images/robo_soccer_pitch_1789497614322.jpg';
 import lfrImg from '../assets/images/line_follower_robot_1789497669616.jpg';
 import sumoWarsImg from '../assets/images/sumo_wars_ring_1789497628023.jpg';
-import autonomousNavImg from '../assets/images/autonomous_nav_1789497647067.jpg';
 import droneWorkshopImg from '../assets/images/drone_workshop_1789497593358.jpg';
 
 export const HURC_LOGO = hurcLogoImg;
@@ -245,66 +244,6 @@ export const COMPETITION_MODULES: CompetitionModule[] = [
       secondPlace: 'PKR 45,000 + Silver Shield',
       thirdPlace: 'PKR 25,000 + Bronze Shield',
       bestDesign: 'PKR 15,000 (Best Wedge & Sensor Architecture)'
-    }
-  },
-  {
-    id: 'autonomous-nav',
-    slug: 'autonomous-nav',
-    title: 'Ground Zero',
-    shortTitle: 'Ground Zero',
-    category: 'Exploration & AI',
-    iconName: 'Cpu',
-    badge: 'Ground Zero',
-    image: autonomousNavImg,
-    tagline: 'SLAM, Obstacle Avoidance, and Fire Hazard Extinguishing',
-    description:
-      'HURC indigenous category into the inferno! Designed for robotics innovators, this challenge tests autonomous firefighting and navigation rovers navigating an unknown terrain. Robots must map corridors, detect simulated fire sources, and navigate safely around dynamic hazards.',
-    specs: {
-      teamSize: '3 - 5 Members',
-      robotWeight: 'Maximum 8.0 kg',
-      dimensions: '40cm × 40cm × 40cm maximum bounding box',
-      arenaSize: '5m × 5m modular walled labyrinth with multi-room layout',
-      powerLimit: 'Max 16.8V battery (with dedicated suppression fan power)',
-      controlType: 'Fully Autonomous onboard compute (ROS/ROS2/OpenCV/Python)'
-    },
-    rulebook: {
-      overview: [
-        'Autonomous rovers must navigate a 5m × 5m indoor labyrinth with blind corners, dead ends, and movable obstacles.',
-        'The rover must autonomously map the environment, discover target beacons (simulated heat/sound/LED points), extinguish simulated flames, and return to home base.',
-        'Teams are graded on SLAM mapping accuracy, speed, obstacle collision count, and mission completion.'
-      ],
-      arenaDetails: [
-        'Arena walls: 350mm high white melamine partition panels forming corridors.',
-        'Lighting conditions: Ambient indoor light with variable localized shadows.',
-        'Target zone: 3 designated mission rooms with flame targets (LED flicker + flame simulators).'
-      ],
-      robotConstraints: [
-        'Sensors: 2D/3D LiDAR, RealSense depth cameras, ultrasonic, thermal IR sensors encouraged.',
-        'Fire suppression: High-speed electric blower fan or localized dry CO2 air blast. (NO WATER OR WET FOAM ALLOWED).',
-        'All compute must reside on board (e.g. Jetson Nano/Orin, Raspberry Pi 5, or mini PC).'
-      ],
-      matchFormat: [
-        'Each team has a 10-minute slot: 2 minutes setup, 8 minutes active autonomous run.',
-        'Teams are awarded points for each milestone reached without operator assistance.',
-        'A single manual reposition is permitted with a 150-point deduction.'
-      ],
-      scoringSystem: [
-        'Navigating through waypoint zones: 100 points each.',
-        'Successful target flame suppression: 250 points per target.',
-        'Returning autonomously to starting base: 200 points.',
-        'Deductions: -25 points per physical wall contact/collision.'
-      ],
-      penaltiesAndDisqualifications: [
-        'Teleoperation or external joystick input during autonomous run: Zero score.',
-        'Spilling liquids or destructive impact with modular walls: Disqualification.',
-        'Exceeding the 8-minute maximum arena run time.'
-      ]
-    },
-    prizePool: {
-      firstPlace: 'PKR 120,000 + AI Pioneer Trophy',
-      secondPlace: 'PKR 60,000 + Silver Plate',
-      thirdPlace: 'PKR 30,000 + Bronze Plate',
-      bestDesign: 'PKR 20,000 (Best SLAM & Computer Vision)'
     }
   },
   {

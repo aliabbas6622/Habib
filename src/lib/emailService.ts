@@ -96,6 +96,12 @@ export function generateTeamConfirmationEmailHtml(reg: TeamRegistrationData, tot
               <div class="modules-list">
                 ${reg.selectedModules.map(m => `<span class="module-tag">${m.toUpperCase().replace('-', ' ')}</span>`).join(' ')}
               </div>
+              ${reg.hackathonStreamName ? `
+                <div style="margin-top: 12px; font-size: 13px; color: #d6d3d1;">
+                  <strong style="color: #fb923c;">Hackathon Stream:</strong> ${reg.hackathonStreamName.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}
+                  ${reg.hackathonProblemStatement ? `<br><strong style="color: #fb923c;">Chosen Problem Statement:</strong> ${reg.hackathonProblemStatement.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}` : ''}
+                </div>
+              ` : ''}
 
               <div class="members-box">
                 <strong style="color: #e7e5e4;">Registered Team Roster:</strong>

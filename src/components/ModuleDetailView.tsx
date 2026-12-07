@@ -8,7 +8,10 @@ import {
   Sparkles,
   Trophy,
   Medal,
-  MapPin
+  MapPin,
+  Layers,
+  Clock,
+  Image as ImageIcon
 } from 'lucide-react';
 import { useCompetition } from '../context/CompetitionContext';
 import { getModuleIcon } from './Navbar';
@@ -26,7 +29,7 @@ export default function ModuleDetailView({
   onBackToHome,
   onRegisterForModule
 }: ModuleDetailViewProps) {
-  const { modules } = useCompetition();
+  const { modules, hackathonStreams } = useCompetition();
   const currentModule = modules.find(m => m.slug === currentModuleSlug) || modules[0];
 
   if (!currentModule) return null;
@@ -111,16 +114,11 @@ export default function ModuleDetailView({
     printWindow.focus();
   };
 
-  /** Opens the rulebook in a new browser tab (never triggers a download). */
-  const openRulebook = () => {
-    if (!rulebookUrl) {
-      openGeneratedGuidelines();
-      return;
-    }
-    if (rulebookUrl.startsWith('data:')) {
-      // Blob / base64 — open as object URL in a new tab
-      const byteString = atob(rulebookUrl.split(',')[1]);
-      const mimeString = rulebookUrl.split(',')[0].split(':')[1].split(';')[0];
+  /** Opens a hosted URL or base64 data URL in a new browser tab. */
+  const openUrlInNewTab = (url: string) => {
+    if (url.startsWith('data:')) {
+      const byteString = atob(url.split(',')[1]);
+      const mimeString = url.split(',')[0].split(':')[1].split(';')[0];
       const ab = new ArrayBuffer(byteString.length);
       const ia = new Uint8Array(ab);
       for (let i = 0; i < byteString.length; i++) ia[i] = byteString.charCodeAt(i);
@@ -129,7 +127,26 @@ export default function ModuleDetailView({
       window.open(blobUrl, '_blank', 'noopener,noreferrer');
       return;
     }
-    window.open(rulebookUrl, '_blank', 'noopener,noreferrer');
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  /** Triggers download for a hosted URL or base64 data URL. */
+  const triggerFileDownload = (url: string, fileName: string) => {
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  /** Opens the rulebook in a new browser tab (never triggers a download). */
+  const openRulebook = () => {
+    if (!rulebookUrl) {
+      openGeneratedGuidelines();
+      return;
+    }
+    openUrlInNewTab(rulebookUrl);
   };
 
   /** Downloads the rulebook file. Falls back to print/Save-as-PDF dialog for generated guidelines. */
@@ -147,12 +164,7 @@ export default function ModuleDetailView({
       pw.focus();
       return;
     }
-    const link = document.createElement('a');
-    link.href = rulebookUrl;
-    link.download = rulebookFileName;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    triggerFileDownload(rulebookUrl, rulebookFileName);
   };
 
   const ruleSections = [
@@ -322,6 +334,115 @@ export default function ModuleDetailView({
           <p className="mt-5 text-center text-[11px] text-stone-500 italic">
             💰 Cash prize amounts will be announced at the event. Stay tuned!
           </p>
+        </div>
+      )}
+
+      {/* HACKATHON STREAMS — 3 configurable streams inside the Hackathon module */}
+      {currentModule.id === 'hackathon' && (
+        <div className="rounded-2xl bg-[#170e08] border border-amber-950/80 p-5 sm:p-7 mb-6 sm:mb-8 shadow-xl">
+          <div className="flex items-center gap-2 mb-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-purple-400 inline-block shadow-[0_0_8px_rgba(192,132,252,0.8)]" />
+            <h2 className="font-display text-lg sm:text-xl font-bold uppercase tracking-wider text-white">
+              Hackathon Streams
+            </h2>
+          </div>
+          <p className="text-stone-400 text-xs sm:text-sm mb-6 leading-relaxed">
+            Choose one of the three Hackathon streams during registration and enter the problem statement you choose from your selected stream.
+          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {hackathonStreams.map((stream) => {
+              const hasRulebook = Boolean(stream.rulebookUrl);
+              const streamDisplayName = stream.name?.trim() || 'Coming Soon';
+              const streamRulebookName = stream.rulebookFileName || `${stream.id}-rulebook.pdf`;
+
+              return (
+                <div
+                  key={stream.id}
+                  id={`hackathon-stream-card-${stream.id}`}
+                  className="flex flex-col rounded-2xl bg-[#120905] border border-amber-950/80 hover:border-orange-500/40 overflow-hidden transition-all shadow-lg"
+                >
+                  {/* Stream Image / Placeholder */}
+                  <div className="relative h-40 w-full bg-[#1a0f08] overflow-hidden border-b border-amber-950/70">
+                    {stream.imageUrl ? (
+                      <img
+                        src={stream.imageUrl}
+                        alt={`${stream.label}: ${streamDisplayName}`}
+                        className="w-full h-full object-cover object-center"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-stone-500 bg-gradient-to-br from-[#1f1109] to-[#120905]">
+                        <div className="w-11 h-11 rounded-xl bg-orange-600/10 border border-orange-500/25 flex items-center justify-center text-orange-400/70">
+                          <ImageIcon className="w-5 h-5" />
+                        </div>
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">
+                          Stream Visual Coming Soon
+                        </span>
+                      </div>
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#120905]/80 via-transparent to-transparent pointer-events-none" />
+                    <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#180d07]/90 border border-amber-800/60 text-[11px] font-bold uppercase tracking-wider text-orange-400">
+                      <Layers className="w-3 h-3" />
+                      {stream.label}
+                    </span>
+                  </div>
+
+                  {/* Stream Body */}
+                  <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-stone-500 block">
+                        Stream Title
+                      </span>
+                      <h3 className="font-display text-lg font-bold text-white mt-0.5 break-words">
+                        {streamDisplayName}
+                      </h3>
+                    </div>
+
+                    {/* Stream Rulebook Status & Actions */}
+                    <div className="pt-3 border-t border-amber-950/70 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="text-stone-400 font-semibold">Stream Rulebook</span>
+                        {hasRulebook ? (
+                          <span className="px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-400 border border-emerald-800/60 text-[10px] font-bold">
+                            Available
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-950/70 text-amber-300 border border-amber-800/50 text-[10px] font-bold">
+                            <Clock className="w-3 h-3" />
+                            Coming Soon
+                          </span>
+                        )}
+                      </div>
+
+                      {hasRulebook ? (
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => openUrlInNewTab(stream.rulebookUrl!)}
+                            className="flex-1 px-3 py-2 rounded-xl bg-[#24130b] hover:bg-[#301a0f] border border-amber-900/60 text-[11px] font-semibold text-stone-200 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                          >
+                            <ExternalLink className="w-3 h-3 text-orange-400" />
+                            <span>View</span>
+                          </button>
+                          <button
+                            onClick={() => triggerFileDownload(stream.rulebookUrl!, streamRulebookName)}
+                            className="flex-1 px-3 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                          >
+                            <Download className="w-3 h-3" />
+                            <span>Download</span>
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-stone-500 italic">
+                          Stream rulebook &amp; problem statements coming soon.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 

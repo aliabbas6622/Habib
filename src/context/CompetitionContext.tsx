@@ -10,7 +10,7 @@ import {
 } from 'firebase/firestore';
 import { db, testFirestoreConnection } from '../lib/firebase';
 import { COMPETITION_MODULES, HURC_LOGO } from '../data/modulesData';
-import { CompetitionModule, TeamRegistrationData, AmbassadorRegistrationData, StudentBodyMember } from '../types';
+import { CompetitionModule, TeamRegistrationData, AmbassadorRegistrationData, StudentBodyMember, HackathonStream } from '../types';
 import { sendRegistrationConfirmationEmail, DispatchedEmail, getDispatchedEmails } from '../lib/emailService';
 
 import director1 from '../assets/images/student-body/director-1.jpg';
@@ -85,10 +85,17 @@ export interface CompetitionSettings {
   pricings: Record<string, ModulePricing>;
   moduleCustomAssets: Record<string, ModuleCustomAsset>;
   studentBody: StudentBodyMember[];
+  hackathonStreams: HackathonStream[];
 }
 
 export const DEFAULT_ADMIN_LOGIN_ID = 'hurc3426@gmail.com';
 export const DEFAULT_ADMIN_SECRET_TOKEN = 'hurc2027_super_admin';
+
+export const DEFAULT_HACKATHON_STREAMS: HackathonStream[] = [
+  { id: 'stream-1', label: 'Stream 1', name: 'Coming Soon' },
+  { id: 'stream-2', label: 'Stream 2', name: 'Coming Soon' },
+  { id: 'stream-3', label: 'Stream 3', name: 'Coming Soon' }
+];
 
 const DEFAULT_SETTINGS: CompetitionSettings = {
   announcementText: 'HURC 2027 • Habib University Robotics Competition',
@@ -104,7 +111,6 @@ const DEFAULT_SETTINGS: CompetitionSettings = {
     'robo-soccer': { moduleId: 'robo-soccer', registrationFeePKR: 4500, prizeFirstPKR: 'PKR 120,000 Cash Prize', prizeSecondPKR: 'PKR 60,000 Cash Prize', prizeThirdPKR: 'PKR 30,000 Cash Prize', isOpen: true },
     'line-following-robot': { moduleId: 'line-following-robot', registrationFeePKR: 4500, prizeFirstPKR: 'PKR 80,000 Cash Prize', prizeSecondPKR: 'PKR 40,000 Cash Prize', prizeThirdPKR: 'PKR 20,000 Cash Prize', isOpen: true },
     'sumo-wars': { moduleId: 'sumo-wars', registrationFeePKR: 4500, prizeFirstPKR: 'PKR 90,000 Cash Prize', prizeSecondPKR: 'PKR 45,000 Cash Prize', prizeThirdPKR: 'PKR 25,000 Cash Prize', isOpen: true },
-    'autonomous-navigation': { moduleId: 'autonomous-navigation', registrationFeePKR: 4500, prizeFirstPKR: 'PKR 100,000 Cash Prize', prizeSecondPKR: 'PKR 50,000 Cash Prize', prizeThirdPKR: 'PKR 25,000 Cash Prize', isOpen: true },
     'drone-workshop': { moduleId: 'drone-workshop', registrationFeePKR: 5000, prizeFirstPKR: 'PKR 70,000 Drone Kit & Trophy', prizeSecondPKR: 'PKR 35,000 High-Torque ESC Kit', prizeThirdPKR: 'Special FPV Goggles Kit', isOpen: true },
     'hackathon': { moduleId: 'hackathon', registrationFeePKR: 3000, prizeFirstPKR: 'To Be Announced', prizeSecondPKR: 'To Be Announced', prizeThirdPKR: 'To Be Announced', isOpen: true }
   },
@@ -119,10 +125,11 @@ const DEFAULT_SETTINGS: CompetitionSettings = {
     { id: '7', role: 'Director Robo Soccer', name: 'Zainab Khan', imageUrl: director7 },
     { id: '8', role: 'Director Ready To Race', name: 'Sidra Bilal', imageUrl: director8 },
     { id: '9', role: 'Director Drone Workshop', name: 'Abdullah Naeem', imageUrl: director9 },
-    { id: '10', role: 'Director Indigenous Module', name: 'Shaheer Baig', imageUrl: director10 },
+    { id: '10', role: 'Director Hackathon', name: 'Shaheer Baig', imageUrl: director10 },
     { id: '11', role: 'Director Sumo Wars', name: 'Ruqaiya Ali Akbar', imageUrl: director11 },
     { id: '12', role: 'Director Sponsorship', name: 'Maryam Fareed', imageUrl: director12 },
-  ]
+  ],
+  hackathonStreams: DEFAULT_HACKATHON_STREAMS
 };
 
 /**
@@ -140,7 +147,9 @@ const ASSET_KEYS = {
   logo: 'site-logo',
   banner: (moduleId: string) => `module-banner-${moduleId}`,
   rulebook: (moduleId: string) => `module-rulebook-${moduleId}`,
-  studentBody: (id: string) => `student-body-${id}`
+  studentBody: (id: string) => `student-body-${id}`,
+  hackathonStreamImage: (streamId: string) => `hackathon-stream-image-${streamId}`,
+  hackathonStreamRulebook: (streamId: string) => `hackathon-stream-rulebook-${streamId}`
 };
 
 // Fixed set of asset documents that may exist, so boot only reads what could be there
@@ -148,7 +157,9 @@ const ASSET_KEY_LIST = [
   ASSET_KEYS.logo,
   ...COMPETITION_MODULES.map(m => ASSET_KEYS.banner(m.id)),
   ...COMPETITION_MODULES.map(m => ASSET_KEYS.rulebook(m.id)),
-  ...DEFAULT_SETTINGS.studentBody.map(member => ASSET_KEYS.studentBody(member.id))
+  ...DEFAULT_SETTINGS.studentBody.map(member => ASSET_KEYS.studentBody(member.id)),
+  ...DEFAULT_HACKATHON_STREAMS.map(s => ASSET_KEYS.hackathonStreamImage(s.id)),
+  ...DEFAULT_HACKATHON_STREAMS.map(s => ASSET_KEYS.hackathonStreamRulebook(s.id))
 ];
 
 const assetDocRef = (key: string) => doc(db, 'settings', `${ASSET_DOC_PREFIX}${key}`);
@@ -207,6 +218,7 @@ interface CompetitionContextType {
   settings: CompetitionSettings;
   modules: CompetitionModule[];
   dynamicStudentBody: StudentBodyMember[];
+  hackathonStreams: HackathonStream[];
   /** Brand logo: uploaded asset, then external URL, then bundled default. */
   logoUrl: string;
   registrations: (TeamRegistrationData | AmbassadorRegistrationData)[];
@@ -224,6 +236,9 @@ interface CompetitionContextType {
   uploadModuleRulebook: (moduleId: string, dataUrl: string, fileName: string, sizeLabel: string) => Promise<void>;
   updateStudentBodyMember: (id: string, name: string) => Promise<void>;
   uploadStudentBodyImage: (id: string, dataUrl: string | null) => Promise<void>;
+  updateHackathonStream: (streamId: string, updates: Partial<HackathonStream>) => Promise<void>;
+  uploadHackathonStreamImage: (streamId: string, dataUrl: string | null) => Promise<void>;
+  uploadHackathonStreamRulebook: (streamId: string, dataUrl: string | null, fileName?: string, sizeLabel?: string) => Promise<void>;
   saveRegistration: (data: TeamRegistrationData | AmbassadorRegistrationData) => Promise<DispatchedEmail>;
   updateRegistrationStatus: (id: string, status: string) => Promise<void>;
   resendEmailForRegistration: (id: string) => Promise<DispatchedEmail | null>;
@@ -245,6 +260,12 @@ export function CompetitionProvider({ children }: { children: ReactNode }) {
           merged.studentBody = DEFAULT_SETTINGS.studentBody.map(defaultMember => {
             const parsedMember = parsed.studentBody.find((m: any) => m.id === defaultMember.id);
             return parsedMember ? { ...defaultMember, name: parsedMember.name, imageUrl: parsedMember.imageUrl } : defaultMember;
+          });
+        }
+        if (parsed.hackathonStreams) {
+          merged.hackathonStreams = DEFAULT_HACKATHON_STREAMS.map(defaultStream => {
+            const parsedStream = parsed.hackathonStreams.find((s: any) => s.id === defaultStream.id);
+            return parsedStream ? { ...defaultStream, ...parsedStream } : defaultStream;
           });
         }
         return merged;
@@ -473,6 +494,12 @@ export function CompetitionProvider({ children }: { children: ReactNode }) {
                 return remoteMember ? { ...defaultMember, name: remoteMember.name, imageUrl: remoteMember.imageUrl } : defaultMember;
               });
             }
+            if (remote.hackathonStreams) {
+              merged.hackathonStreams = DEFAULT_HACKATHON_STREAMS.map(defaultStream => {
+                const remoteStream = remote.hackathonStreams!.find(s => s.id === defaultStream.id);
+                return remoteStream ? { ...defaultStream, ...remoteStream } : defaultStream;
+              });
+            }
             
 
             merged.countdownTargetDate = '2027-01-04T09:00:00';
@@ -631,6 +658,65 @@ export function CompetitionProvider({ children }: { children: ReactNode }) {
         member.id === id ? { ...member, imageUrl: dataUrl } : member
       );
       await updateSettings({ studentBody: updatedStudentBody });
+    }
+  };
+
+  const updateHackathonStream = async (streamId: string, updates: Partial<HackathonStream>) => {
+    const base = settingsRef.current.hackathonStreams || DEFAULT_HACKATHON_STREAMS;
+    const updatedStreams = base.map(stream =>
+      stream.id === streamId ? { ...stream, ...updates } : stream
+    );
+    await updateSettings({ hackathonStreams: updatedStreams });
+  };
+
+  const uploadHackathonStreamImage = async (streamId: string, dataUrl: string | null) => {
+    if (!dataUrl) {
+      await removeAsset(ASSET_KEYS.hackathonStreamImage(streamId));
+      await updateHackathonStream(streamId, { imageUrl: null });
+      return;
+    }
+    if (dataUrl.startsWith('data:')) {
+      await putAsset(ASSET_KEYS.hackathonStreamImage(streamId), dataUrl);
+      await updateHackathonStream(streamId, { imageUrl: null });
+    } else {
+      await removeAsset(ASSET_KEYS.hackathonStreamImage(streamId));
+      await updateHackathonStream(streamId, { imageUrl: dataUrl });
+    }
+  };
+
+  const uploadHackathonStreamRulebook = async (
+    streamId: string,
+    dataUrl: string | null,
+    fileName?: string,
+    sizeLabel?: string
+  ) => {
+    if (!dataUrl) {
+      await removeAsset(ASSET_KEYS.hackathonStreamRulebook(streamId));
+      await updateHackathonStream(streamId, {
+        rulebookUrl: null,
+        rulebookFileName: null,
+        rulebookSize: null,
+        rulebookUpdatedAt: null
+      });
+      return;
+    }
+    const updatedAt = new Date().toISOString();
+    if (dataUrl.startsWith('data:')) {
+      await putAsset(ASSET_KEYS.hackathonStreamRulebook(streamId), dataUrl);
+      await updateHackathonStream(streamId, {
+        rulebookUrl: null,
+        rulebookFileName: fileName || `${streamId}-rulebook.pdf`,
+        rulebookSize: sizeLabel || null,
+        rulebookUpdatedAt: updatedAt
+      });
+    } else {
+      await removeAsset(ASSET_KEYS.hackathonStreamRulebook(streamId));
+      await updateHackathonStream(streamId, {
+        rulebookUrl: dataUrl,
+        rulebookFileName: fileName || dataUrl.split('/').pop()?.split('?')[0] || `${streamId}-rulebook.pdf`,
+        rulebookSize: sizeLabel || null,
+        rulebookUpdatedAt: updatedAt
+      });
     }
   };
 
@@ -802,12 +888,19 @@ export function CompetitionProvider({ children }: { children: ReactNode }) {
     imageUrl: assetBlobs[ASSET_KEYS.studentBody(member.id)] || member.imageUrl || DEFAULT_DIRECTOR_IMAGES[member.id]
   }));
 
+  const dynamicHackathonStreams: HackathonStream[] = (settings.hackathonStreams || DEFAULT_HACKATHON_STREAMS).map(stream => ({
+    ...stream,
+    imageUrl: assetBlobs[ASSET_KEYS.hackathonStreamImage(stream.id)] || stream.imageUrl || null,
+    rulebookUrl: assetBlobs[ASSET_KEYS.hackathonStreamRulebook(stream.id)] || stream.rulebookUrl || null
+  }));
+
   return (
     <CompetitionContext.Provider
       value={{
         settings,
         modules: dynamicModules,
         dynamicStudentBody,
+        hackathonStreams: dynamicHackathonStreams,
         logoUrl,
         registrations,
         sentEmails,
@@ -823,6 +916,9 @@ export function CompetitionProvider({ children }: { children: ReactNode }) {
         uploadModuleRulebook,
         updateStudentBodyMember,
         uploadStudentBodyImage,
+        updateHackathonStream,
+        uploadHackathonStreamImage,
+        uploadHackathonStreamRulebook,
         saveRegistration,
         updateRegistrationStatus,
         resendEmailForRegistration,
