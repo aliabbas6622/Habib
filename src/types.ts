@@ -39,10 +39,6 @@ export interface HackathonStream {
   label: string;
   name: string;
   imageUrl?: string | null;
-  rulebookFileName?: string | null;
-  rulebookUrl?: string | null;
-  rulebookSize?: string | null;
-  rulebookUpdatedAt?: string | null;
 }
 
 export interface StudentBodyMember {

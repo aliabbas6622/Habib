@@ -10,7 +10,6 @@ import {
   Medal,
   MapPin,
   Layers,
-  Clock,
   Image as ImageIcon
 } from 'lucide-react';
 import { useCompetition } from '../context/CompetitionContext';
@@ -40,6 +39,7 @@ export default function ModuleDetailView({
     `${currentModule.slug}-rulebook.pdf`;
   const rulebookSize = (currentModule as any).customRulebookSize as string | undefined;
   const registrationFee = (currentModule as any).registrationFeePKR as number | undefined;
+  const isModuleOpen = (currentModule as any).isOpen !== false;
 
   const escapeHtml = (value: string) =>
     value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -288,6 +288,16 @@ export default function ModuleDetailView({
             </div>
           </div>
         )}
+        {!isModuleOpen && (
+          <div className="mt-5 p-4 rounded-xl bg-red-950/60 border border-red-800/70 text-red-200 text-xs sm:text-sm flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+            <span>
+              {currentModule.id === 'drone-workshop'
+                ? 'Registrations are now closed — all seats for the Drone Building & Workshop have been filled.'
+                : 'Registrations for this module are currently closed.'}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* WINNING PRIZES — hidden for drone workshop */}
@@ -352,9 +362,7 @@ export default function ModuleDetailView({
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {hackathonStreams.map((stream) => {
-              const hasRulebook = Boolean(stream.rulebookUrl);
               const streamDisplayName = stream.name?.trim() || 'Coming Soon';
-              const streamRulebookName = stream.rulebookFileName || `${stream.id}-rulebook.pdf`;
 
               return (
                 <div
@@ -389,55 +397,13 @@ export default function ModuleDetailView({
                   </div>
 
                   {/* Stream Body */}
-                  <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
-                    <div>
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-stone-500 block">
-                        Stream Title
-                      </span>
-                      <h3 className="font-display text-lg font-bold text-white mt-0.5 break-words">
-                        {streamDisplayName}
-                      </h3>
-                    </div>
-
-                    {/* Stream Rulebook Status & Actions */}
-                    <div className="pt-3 border-t border-amber-950/70 space-y-2.5">
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="text-stone-400 font-semibold">Stream Rulebook</span>
-                        {hasRulebook ? (
-                          <span className="px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-400 border border-emerald-800/60 text-[10px] font-bold">
-                            Available
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-950/70 text-amber-300 border border-amber-800/50 text-[10px] font-bold">
-                            <Clock className="w-3 h-3" />
-                            Coming Soon
-                          </span>
-                        )}
-                      </div>
-
-                      {hasRulebook ? (
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => openUrlInNewTab(stream.rulebookUrl!)}
-                            className="flex-1 px-3 py-2 rounded-xl bg-[#24130b] hover:bg-[#301a0f] border border-amber-900/60 text-[11px] font-semibold text-stone-200 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                          >
-                            <ExternalLink className="w-3 h-3 text-orange-400" />
-                            <span>View</span>
-                          </button>
-                          <button
-                            onClick={() => triggerFileDownload(stream.rulebookUrl!, streamRulebookName)}
-                            className="flex-1 px-3 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-                          >
-                            <Download className="w-3 h-3" />
-                            <span>Download</span>
-                          </button>
-                        </div>
-                      ) : (
-                        <p className="text-[11px] text-stone-500 italic">
-                          Stream rulebook &amp; problem statements coming soon.
-                        </p>
-                      )}
-                    </div>
+                  <div className="p-4 sm:p-5 flex-1 flex flex-col justify-center">
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-stone-500 block">
+                      Stream Title
+                    </span>
+                    <h3 className="font-display text-lg font-bold text-white mt-0.5 break-words">
+                      {streamDisplayName}
+                    </h3>
                   </div>
                 </div>
               );
@@ -521,13 +487,30 @@ export default function ModuleDetailView({
           Enter the arena with your custom robots. Registrations are open for students and universities across Pakistan.
         </p>
 
-        <button
-          id="detail-bottom-register-btn"
-          onClick={() => onRegisterForModule(currentModule.id)}
-          className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white font-bold text-sm sm:text-base uppercase tracking-wider shadow-[0_0_20px_rgba(249,115,22,0.4)] transition-all cursor-pointer"
-        >
-          Go to Registration Portal
-        </button>
+        {isModuleOpen ? (
+          <button
+            id="detail-bottom-register-btn"
+            onClick={() => onRegisterForModule(currentModule.id)}
+            className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white font-bold text-sm sm:text-base uppercase tracking-wider shadow-[0_0_20px_rgba(249,115,22,0.4)] transition-all cursor-pointer"
+          >
+            Go to Registration Portal
+          </button>
+        ) : (
+          <div className="inline-flex flex-col items-center gap-2">
+            <button
+              id="detail-bottom-register-btn"
+              disabled
+              className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-red-950/60 border border-red-800/60 text-red-300 font-bold text-sm sm:text-base uppercase tracking-wider cursor-not-allowed opacity-80"
+            >
+              {currentModule.id === 'drone-workshop' ? 'Seats Filled — Registration Closed' : 'Registration Closed'}
+            </button>
+            <p className="text-xs text-red-300/90">
+              {currentModule.id === 'drone-workshop'
+                ? 'All seats for the Drone Building & Workshop have been filled.'
+                : 'Registrations for this module are currently closed.'}
+            </p>
+          </div>
+        )}
       </div>
 
     </div>

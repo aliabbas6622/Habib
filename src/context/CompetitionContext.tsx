@@ -111,7 +111,7 @@ const DEFAULT_SETTINGS: CompetitionSettings = {
     'robo-soccer': { moduleId: 'robo-soccer', registrationFeePKR: 4500, prizeFirstPKR: 'PKR 120,000 Cash Prize', prizeSecondPKR: 'PKR 60,000 Cash Prize', prizeThirdPKR: 'PKR 30,000 Cash Prize', isOpen: true },
     'line-following-robot': { moduleId: 'line-following-robot', registrationFeePKR: 4500, prizeFirstPKR: 'PKR 80,000 Cash Prize', prizeSecondPKR: 'PKR 40,000 Cash Prize', prizeThirdPKR: 'PKR 20,000 Cash Prize', isOpen: true },
     'sumo-wars': { moduleId: 'sumo-wars', registrationFeePKR: 4500, prizeFirstPKR: 'PKR 90,000 Cash Prize', prizeSecondPKR: 'PKR 45,000 Cash Prize', prizeThirdPKR: 'PKR 25,000 Cash Prize', isOpen: true },
-    'drone-workshop': { moduleId: 'drone-workshop', registrationFeePKR: 5000, prizeFirstPKR: 'PKR 70,000 Drone Kit & Trophy', prizeSecondPKR: 'PKR 35,000 High-Torque ESC Kit', prizeThirdPKR: 'Special FPV Goggles Kit', isOpen: true },
+    'drone-workshop': { moduleId: 'drone-workshop', registrationFeePKR: 5000, prizeFirstPKR: 'PKR 70,000 Drone Kit & Trophy', prizeSecondPKR: 'PKR 35,000 High-Torque ESC Kit', prizeThirdPKR: 'Special FPV Goggles Kit', isOpen: false },
     'hackathon': { moduleId: 'hackathon', registrationFeePKR: 3000, prizeFirstPKR: 'To Be Announced', prizeSecondPKR: 'To Be Announced', prizeThirdPKR: 'To Be Announced', isOpen: true }
   },
   moduleCustomAssets: {},
@@ -148,8 +148,7 @@ const ASSET_KEYS = {
   banner: (moduleId: string) => `module-banner-${moduleId}`,
   rulebook: (moduleId: string) => `module-rulebook-${moduleId}`,
   studentBody: (id: string) => `student-body-${id}`,
-  hackathonStreamImage: (streamId: string) => `hackathon-stream-image-${streamId}`,
-  hackathonStreamRulebook: (streamId: string) => `hackathon-stream-rulebook-${streamId}`
+  hackathonStreamImage: (streamId: string) => `hackathon-stream-image-${streamId}`
 };
 
 // Fixed set of asset documents that may exist, so boot only reads what could be there
@@ -158,8 +157,7 @@ const ASSET_KEY_LIST = [
   ...COMPETITION_MODULES.map(m => ASSET_KEYS.banner(m.id)),
   ...COMPETITION_MODULES.map(m => ASSET_KEYS.rulebook(m.id)),
   ...DEFAULT_SETTINGS.studentBody.map(member => ASSET_KEYS.studentBody(member.id)),
-  ...DEFAULT_HACKATHON_STREAMS.map(s => ASSET_KEYS.hackathonStreamImage(s.id)),
-  ...DEFAULT_HACKATHON_STREAMS.map(s => ASSET_KEYS.hackathonStreamRulebook(s.id))
+  ...DEFAULT_HACKATHON_STREAMS.map(s => ASSET_KEYS.hackathonStreamImage(s.id))
 ];
 
 const assetDocRef = (key: string) => doc(db, 'settings', `${ASSET_DOC_PREFIX}${key}`);
@@ -238,7 +236,6 @@ interface CompetitionContextType {
   uploadStudentBodyImage: (id: string, dataUrl: string | null) => Promise<void>;
   updateHackathonStream: (streamId: string, updates: Partial<HackathonStream>) => Promise<void>;
   uploadHackathonStreamImage: (streamId: string, dataUrl: string | null) => Promise<void>;
-  uploadHackathonStreamRulebook: (streamId: string, dataUrl: string | null, fileName?: string, sizeLabel?: string) => Promise<void>;
   saveRegistration: (data: TeamRegistrationData | AmbassadorRegistrationData) => Promise<DispatchedEmail>;
   updateRegistrationStatus: (id: string, status: string) => Promise<void>;
   resendEmailForRegistration: (id: string) => Promise<DispatchedEmail | null>;
@@ -265,8 +262,14 @@ export function CompetitionProvider({ children }: { children: ReactNode }) {
         if (parsed.hackathonStreams) {
           merged.hackathonStreams = DEFAULT_HACKATHON_STREAMS.map(defaultStream => {
             const parsedStream = parsed.hackathonStreams.find((s: any) => s.id === defaultStream.id);
-            return parsedStream ? { ...defaultStream, ...parsedStream } : defaultStream;
+            return parsedStream ? { id: defaultStream.id, label: defaultStream.label, name: parsedStream.name || defaultStream.name, imageUrl: parsedStream.imageUrl } : defaultStream;
           });
+        }
+        if (merged.pricings?.['drone-workshop']) {
+          merged.pricings = {
+            ...merged.pricings,
+            'drone-workshop': { ...merged.pricings['drone-workshop'], isOpen: false }
+          };
         }
         return merged;
       }
@@ -497,8 +500,14 @@ export function CompetitionProvider({ children }: { children: ReactNode }) {
             if (remote.hackathonStreams) {
               merged.hackathonStreams = DEFAULT_HACKATHON_STREAMS.map(defaultStream => {
                 const remoteStream = remote.hackathonStreams!.find(s => s.id === defaultStream.id);
-                return remoteStream ? { ...defaultStream, ...remoteStream } : defaultStream;
+                return remoteStream ? { id: defaultStream.id, label: defaultStream.label, name: remoteStream.name || defaultStream.name, imageUrl: remoteStream.imageUrl } : defaultStream;
               });
+            }
+            if (merged.pricings?.['drone-workshop']) {
+              merged.pricings = {
+                ...merged.pricings,
+                'drone-workshop': { ...merged.pricings['drone-workshop'], isOpen: false }
+              };
             }
             
 
@@ -684,42 +693,6 @@ export function CompetitionProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const uploadHackathonStreamRulebook = async (
-    streamId: string,
-    dataUrl: string | null,
-    fileName?: string,
-    sizeLabel?: string
-  ) => {
-    if (!dataUrl) {
-      await removeAsset(ASSET_KEYS.hackathonStreamRulebook(streamId));
-      await updateHackathonStream(streamId, {
-        rulebookUrl: null,
-        rulebookFileName: null,
-        rulebookSize: null,
-        rulebookUpdatedAt: null
-      });
-      return;
-    }
-    const updatedAt = new Date().toISOString();
-    if (dataUrl.startsWith('data:')) {
-      await putAsset(ASSET_KEYS.hackathonStreamRulebook(streamId), dataUrl);
-      await updateHackathonStream(streamId, {
-        rulebookUrl: null,
-        rulebookFileName: fileName || `${streamId}-rulebook.pdf`,
-        rulebookSize: sizeLabel || null,
-        rulebookUpdatedAt: updatedAt
-      });
-    } else {
-      await removeAsset(ASSET_KEYS.hackathonStreamRulebook(streamId));
-      await updateHackathonStream(streamId, {
-        rulebookUrl: dataUrl,
-        rulebookFileName: fileName || dataUrl.split('/').pop()?.split('?')[0] || `${streamId}-rulebook.pdf`,
-        rulebookSize: sizeLabel || null,
-        rulebookUpdatedAt: updatedAt
-      });
-    }
-  };
-
   // Submit and save new registration + trigger automated email
   const saveRegistration = async (data: TeamRegistrationData | AmbassadorRegistrationData): Promise<DispatchedEmail> => {
     // 1. Calculate fee based on active module pricings
@@ -867,7 +840,7 @@ export function CompetitionProvider({ children }: { children: ReactNode }) {
     return {
       ...m,
       image: bannerBlob || customAsset.customBannerUrl || m.image,
-      isOpen: customPrice ? customPrice.isOpen : true,
+      isOpen: m.id === 'drone-workshop' ? false : (customPrice ? customPrice.isOpen : true),
       registrationFeePKR: customPrice ? customPrice.registrationFeePKR : (m.id === 'drone-workshop' ? 5000 : m.id === 'hackathon' ? 3000 : 4500),
       prizePool: {
         ...m.prizePool,
@@ -890,8 +863,7 @@ export function CompetitionProvider({ children }: { children: ReactNode }) {
 
   const dynamicHackathonStreams: HackathonStream[] = (settings.hackathonStreams || DEFAULT_HACKATHON_STREAMS).map(stream => ({
     ...stream,
-    imageUrl: assetBlobs[ASSET_KEYS.hackathonStreamImage(stream.id)] || stream.imageUrl || null,
-    rulebookUrl: assetBlobs[ASSET_KEYS.hackathonStreamRulebook(stream.id)] || stream.rulebookUrl || null
+    imageUrl: assetBlobs[ASSET_KEYS.hackathonStreamImage(stream.id)] || stream.imageUrl || null
   }));
 
   return (
@@ -918,7 +890,6 @@ export function CompetitionProvider({ children }: { children: ReactNode }) {
         uploadStudentBodyImage,
         updateHackathonStream,
         uploadHackathonStreamImage,
-        uploadHackathonStreamRulebook,
         saveRegistration,
         updateRegistrationStatus,
         resendEmailForRegistration,

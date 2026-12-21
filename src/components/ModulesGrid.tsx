@@ -61,7 +61,7 @@ export default function ModulesGrid({ onSelectModule }: ModulesGridProps) {
 
               {(module as any).isOpen === false && (
                 <span className="absolute bottom-3 left-3 z-10 px-2 py-0.5 rounded text-[10px] font-bold bg-red-950/90 text-red-300 border border-red-800/60">
-                  Registration Closed
+                  {module.id === 'drone-workshop' ? 'Seats Filled — Registration Closed' : 'Registration Closed'}
                 </span>
               )}
             </div>

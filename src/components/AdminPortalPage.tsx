@@ -70,8 +70,7 @@ export default function AdminPortalPage({ onBackToHome }: AdminPortalPageProps) 
     uploadStudentBodyImage,
     hackathonStreams,
     updateHackathonStream,
-    uploadHackathonStreamImage,
-    uploadHackathonStreamRulebook
+    uploadHackathonStreamImage
   } = useCompetition();
 
   const { currentUser, isAdmin, userProfile, signIn, signOut } = useAuth();
@@ -184,8 +183,6 @@ export default function AdminPortalPage({ onBackToHome }: AdminPortalPageProps) 
   // Hackathon Streams local editing state
   const [streamNameInputs, setStreamNameInputs] = useState<Record<string, string>>({});
   const [streamImageUrlInputs, setStreamImageUrlInputs] = useState<Record<string, string>>({});
-  const [streamRulebookUrlInputs, setStreamRulebookUrlInputs] = useState<Record<string, string>>({});
-  const [streamRulebookNameInputs, setStreamRulebookNameInputs] = useState<Record<string, string>>({});
 
   useEffect(() => {
     const nextNames: Record<string, string> = {};
@@ -422,25 +419,6 @@ export default function AdminPortalPage({ onBackToHome }: AdminPortalPageProps) 
     reader.onload = async (event) => {
       await uploadHackathonStreamImage(streamId, event.target?.result as string);
       setSaveSuccessMessage(`Picture updated for ${streamLabel} — now live in the Hackathon module and registration form.`);
-      setTimeout(() => setSaveSuccessMessage(null), 3500);
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
-  };
-
-  const handleStreamRulebookUpload = (streamId: string, streamLabel: string, e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const sizeLabel = formatFileSize(file.size);
-    if (isOversizedUpload(file)) {
-      alert(`That PDF is ${sizeLabel}. Inline uploads are limited to ${MAX_ASSET_UPLOAD_KB} KB. Host the PDF externally (Google Drive, university website, Dropbox) and paste the link into the "Rulebook PDF link" field instead.`);
-      e.target.value = '';
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      await uploadHackathonStreamRulebook(streamId, event.target?.result as string, file.name, sizeLabel);
-      setSaveSuccessMessage(`Rulebook "${file.name}" published for ${streamLabel}.`);
       setTimeout(() => setSaveSuccessMessage(null), 3500);
     };
     reader.readAsDataURL(file);
@@ -1271,7 +1249,7 @@ export default function AdminPortalPage({ onBackToHome }: AdminPortalPageProps) 
                   Hackathon Streams (3 Streams)
                 </h3>
                 <p className="text-xs text-stone-400">
-                  Update the name, picture, and rulebook PDF/link for each Hackathon stream. Until updated, streams display &ldquo;Coming Soon&rdquo;.
+                  Update the name and picture for each Hackathon stream. Until updated, streams display &ldquo;Coming Soon&rdquo;.
                 </p>
               </div>
 
@@ -1279,35 +1257,24 @@ export default function AdminPortalPage({ onBackToHome }: AdminPortalPageProps) 
                 {hackathonStreams.map((stream) => {
                   const nameDraft = streamNameInputs[stream.id] ?? stream.name;
                   const imageUrlDraft = streamImageUrlInputs[stream.id] ?? '';
-                  const rulebookUrlDraft = streamRulebookUrlInputs[stream.id] ?? '';
-                  const rulebookNameDraft = streamRulebookNameInputs[stream.id] ?? '';
 
                   return (
                     <div
                       key={stream.id}
                       className="p-5 rounded-2xl bg-[#170e08] border border-amber-950/80 space-y-5 flex flex-col"
                     >
-                      <div className="flex items-center justify-between gap-2 border-b border-amber-950/70 pb-3">
-                        <div className="flex items-center gap-2">
-                          <div className="p-2 rounded-xl bg-purple-600/20 text-purple-400 border border-purple-500/30">
-                            <Layers className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <h4 className="font-display font-black text-base uppercase text-white">
-                              {stream.label}
-                            </h4>
-                            <span className="text-[11px] text-orange-400 font-semibold">
-                              {stream.name || 'Coming Soon'}
-                            </span>
-                          </div>
+                      <div className="flex items-center gap-2 border-b border-amber-950/70 pb-3">
+                        <div className="p-2 rounded-xl bg-purple-600/20 text-purple-400 border border-purple-500/30">
+                          <Layers className="w-4 h-4" />
                         </div>
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          stream.rulebookUrl
-                            ? 'bg-emerald-950 text-emerald-400 border border-emerald-800/50'
-                            : 'bg-amber-950 text-amber-300 border border-amber-800/50'
-                        }`}>
-                          {stream.rulebookUrl ? 'Rulebook Live' : 'Coming Soon'}
-                        </span>
+                        <div>
+                          <h4 className="font-display font-black text-base uppercase text-white">
+                            {stream.label}
+                          </h4>
+                          <span className="text-[11px] text-orange-400 font-semibold">
+                            {stream.name || 'Coming Soon'}
+                          </span>
+                        </div>
                       </div>
 
                       {/* Stream Name */}
@@ -1408,101 +1375,6 @@ export default function AdminPortalPage({ onBackToHome }: AdminPortalPageProps) 
                           >
                             Remove picture
                           </button>
-                        )}
-                      </div>
-
-                      {/* Stream Rulebook */}
-                      <div className="space-y-2.5 pt-3 border-t border-amber-950/70">
-                        <label className="block text-xs font-semibold text-stone-300">
-                          Stream Rulebook
-                        </label>
-
-                        <div className="p-3 rounded-xl bg-[#120804] border border-amber-950 text-xs">
-                          <span className="text-stone-500 block text-[10px] uppercase font-bold">Published File</span>
-                          <strong className="text-stone-200 break-all">
-                            {stream.rulebookUrl
-                              ? (stream.rulebookFileName || `${stream.id}-rulebook.pdf`)
-                              : 'Coming Soon (no rulebook uploaded)'}
-                          </strong>
-                          {stream.rulebookSize && (
-                            <span className="text-[10px] text-stone-500 block mt-0.5">
-                              Size: {stream.rulebookSize}
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="flex gap-2">
-                          <input
-                            type="url"
-                            value={rulebookUrlDraft}
-                            onChange={(e) =>
-                              setStreamRulebookUrlInputs(prev => ({ ...prev, [stream.id]: e.target.value }))
-                            }
-                            placeholder="Paste rulebook PDF link..."
-                            className="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-[#120804] border border-amber-950 text-xs text-stone-200 focus:outline-none focus:border-orange-500"
-                          />
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              const url = rulebookUrlDraft.trim();
-                              if (!url) return;
-                              await uploadHackathonStreamRulebook(stream.id, url);
-                              setStreamRulebookUrlInputs(prev => ({ ...prev, [stream.id]: '' }));
-                              setSaveSuccessMessage(`Rulebook link published for ${stream.label}.`);
-                              setTimeout(() => setSaveSuccessMessage(null), 3000);
-                            }}
-                            className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white text-xs font-bold shrink-0 cursor-pointer"
-                          >
-                            Publish
-                          </button>
-                        </div>
-
-                        <input
-                          type="file"
-                          accept=".pdf,.doc,.docx"
-                          onChange={(e) => handleStreamRulebookUpload(stream.id, stream.label, e)}
-                          className="block w-full text-[11px] text-stone-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-orange-600 file:text-white hover:file:bg-orange-500 cursor-pointer"
-                        />
-
-                        {stream.rulebookUrl && (
-                          <div className="space-y-2 pt-1">
-                            <div className="flex gap-2">
-                              <input
-                                type="text"
-                                value={rulebookNameDraft}
-                                onChange={(e) =>
-                                  setStreamRulebookNameInputs(prev => ({ ...prev, [stream.id]: e.target.value }))
-                                }
-                                placeholder="Custom file title..."
-                                className="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-[#120804] border border-amber-950 text-xs text-stone-200 focus:outline-none focus:border-orange-500"
-                              />
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  const title = rulebookNameDraft.trim();
-                                  if (!title) return;
-                                  await updateHackathonStream(stream.id, { rulebookFileName: title });
-                                  setStreamRulebookNameInputs(prev => ({ ...prev, [stream.id]: '' }));
-                                  setSaveSuccessMessage(`Rulebook display name updated for ${stream.label}.`);
-                                  setTimeout(() => setSaveSuccessMessage(null), 3000);
-                                }}
-                                className="px-3 py-1.5 rounded-xl bg-[#2b170f] hover:bg-[#381f14] border border-amber-800/60 text-xs font-bold text-stone-200 shrink-0 cursor-pointer"
-                              >
-                                Rename
-                              </button>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                await uploadHackathonStreamRulebook(stream.id, null);
-                                setSaveSuccessMessage(`Removed rulebook for ${stream.label} — now shows "Coming Soon".`);
-                                setTimeout(() => setSaveSuccessMessage(null), 3000);
-                              }}
-                              className="text-[11px] text-red-300 hover:text-red-200 underline cursor-pointer"
-                            >
-                              Remove rulebook
-                            </button>
-                          </div>
                         )}
                       </div>
                     </div>

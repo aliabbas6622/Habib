@@ -51,10 +51,25 @@ export default function RegistrationPage({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [previewEmailModal, setPreviewEmailModal] = useState<DispatchedEmail | null>(null);
 
-  // Selected Modules
-  const [selectedModules, setSelectedModules] = useState<string[]>(
-    initialSelectedModuleId ? [initialSelectedModuleId] : ['robowars']
-  );
+  // Selected Modules (never preselect a closed module such as Drone Workshop)
+  const [selectedModules, setSelectedModules] = useState<string[]>(() => {
+    if (!initialSelectedModuleId) return ['robowars'];
+    const initialMod = modules.find(m => m.id === initialSelectedModuleId);
+    if (initialMod && !(initialMod as any).isOpen) return [];
+    return [initialSelectedModuleId];
+  });
+
+  useEffect(() => {
+    if (!initialSelectedModuleId) return;
+    const initialMod = modules.find(m => m.id === initialSelectedModuleId);
+    if (initialMod && !(initialMod as any).isOpen) {
+      setErrorMessage(
+        initialSelectedModuleId === 'drone-workshop'
+          ? 'Registrations for Drone Building & Workshop are closed — all seats have been filled. Please select another module.'
+          : `"${initialMod.title}" registrations are currently closed. Please select another module.`
+      );
+    }
+  }, [initialSelectedModuleId, modules]);
 
   // Hackathon Stream & Problem Statement
   const [selectedHackathonStreamId, setSelectedHackathonStreamId] = useState<string>('');
@@ -367,8 +382,12 @@ export default function RegistrationPage({
 
     // Block selecting a closed module
     const mod = modules.find(m => m.id === modId);
-    if (mod && !mod.isOpen) {
-      setErrorMessage(`"${mod.title}" registrations are currently closed (waitlist only). Please select another module.`);
+    if (mod && !(mod as any).isOpen) {
+      setErrorMessage(
+        mod.id === 'drone-workshop'
+          ? 'Registrations for Drone Building & Workshop are closed — all seats have been filled. Please select another module.'
+          : `"${mod.title}" registrations are currently closed. Please select another module.`
+      );
       return;
     }
 
@@ -437,6 +456,10 @@ export default function RegistrationPage({
       return m && !m.isOpen;
     });
     if (closedSelected.length > 0) {
+      if (closedSelected.includes('drone-workshop')) {
+        setErrorMessage('Registrations for Drone Building & Workshop are closed — all seats have been filled. Please deselect it before submitting.');
+        return;
+      }
       const closedNames = closedSelected.map(id => modules.find(m => m.id === id)?.title || id).join(', ');
       setErrorMessage(`Registration is currently closed for: ${closedNames}. Please deselect those modules before submitting.`);
       return;
@@ -789,14 +812,14 @@ export default function RegistrationPage({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mt-4">
               {modules.map((mod) => {
                 const isSelected = selectedModules.includes(mod.id);
-                const isClosed = !mod.isOpen;
+                const isClosed = !(mod as any).isOpen;
                 return (
                   <div
                     key={mod.id}
                     id={`checkbox-mod-${mod.id}`}
-                    onClick={() => !isClosed && handleToggleModule(mod.id)}
+                    onClick={() => handleToggleModule(mod.id)}
                     className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 transition-all ${isClosed
-                        ? 'bg-[#120806] border-red-950/60 opacity-60 cursor-not-allowed'
+                        ? 'bg-[#120806] border-red-950/60 opacity-75 cursor-not-allowed'
                         : isSelected
                           ? 'bg-[#29160c] border-orange-500/70 shadow-[0_0_15px_rgba(249,115,22,0.15)] cursor-pointer'
                           : 'bg-[#150c07] border-amber-950/70 hover:border-amber-800/80 hover:bg-[#1d1009] cursor-pointer'
@@ -822,12 +845,17 @@ export default function RegistrationPage({
                             </span>
                           )}
                         </div>
+                        {isClosed && mod.id === 'drone-workshop' && (
+                          <span className="text-[11px] text-red-400/90 mt-1">
+                            All seats have been filled.
+                          </span>
+                        )}
                       </div>
                     </div>
 
                     {isClosed && (
                       <span className="text-[10px] font-bold text-red-400 bg-red-950/80 px-2 py-0.5 rounded border border-red-900 shrink-0">
-                        CLOSED
+                        {mod.id === 'drone-workshop' ? 'SEATS FILLED' : 'CLOSED'}
                       </span>
                     )}
                   </div>
