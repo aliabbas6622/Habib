@@ -89,7 +89,7 @@ export interface CompetitionSettings {
 }
 
 export const DEFAULT_ADMIN_LOGIN_ID = 'hurc3426@gmail.com';
-export const DEFAULT_ADMIN_SECRET_TOKEN = 'hurc2027_super_admin';
+export const DEFAULT_ADMIN_SECRET_TOKEN = '';
 
 export const DEFAULT_HACKATHON_STREAMS: HackathonStream[] = [
   { id: 'stream-1', label: 'Stream 1', name: 'Coming Soon' },

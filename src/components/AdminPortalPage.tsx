@@ -41,7 +41,9 @@ import AdminRegistrations from './AdminRegistrations';
 import { DispatchedEmail } from '../lib/emailService';
 
 /** Remembers an admin unlock for the current browser tab only. */
-const ADMIN_SESSION_KEY = 'hurc_admin_session';
+const ADMIN_SESSION_KEY = 'hurc_admin_auth_v2';
+const ADMIN_USERNAME = 'HURCSAFE2027';
+const ADMIN_PASSWORD = 'HURCarrives';
 
 interface AdminPortalPageProps {
   onBackToHome: () => void;
@@ -152,26 +154,26 @@ export default function AdminPortalPage({ onBackToHome }: AdminPortalPageProps) 
     settings.smtpFromName
   ]);
 
-  // Auto-unlock when the correct key is present in the URL (supports ?key= both
-  // inside the hash route (#/admin?key=...) and as a real query string)
+  // Strip any legacy ?key= parameter from the URL without unlocking access
   useEffect(() => {
-    const extractKey = (): string | null => {
-      const hash = window.location.hash;
-      const qIndex = hash.indexOf('?');
-      if (qIndex !== -1) {
-        const fromHash = new URLSearchParams(hash.substring(qIndex)).get('key');
-        if (fromHash) return fromHash;
+    try {
+      sessionStorage.removeItem('hurc_admin_session');
+    } catch {}
+
+    const hash = window.location.hash;
+    const hasHashKey = hash.includes('?key=') || hash.includes('&key=');
+    const searchParams = new URLSearchParams(window.location.search);
+    const hasSearchKey = searchParams.has('key');
+
+    if (hasHashKey || hasSearchKey) {
+      const cleanHash = hash.split('?')[0] || '#/admin';
+      if (hasSearchKey) {
+        searchParams.delete('key');
       }
-      return new URLSearchParams(window.location.search).get('key');
-    };
-    const urlKey = extractKey();
-    if (urlKey && settings.adminSecretToken && urlKey === settings.adminSecretToken) {
-      setIsKeyUnlocked(true);
-      try {
-        sessionStorage.setItem(ADMIN_SESSION_KEY, '1');
-      } catch {}
+      const nextSearch = searchParams.toString() ? `?${searchParams.toString()}` : '';
+      window.history.replaceState(null, '', `${window.location.pathname}${nextSearch}${cleanHash}`);
     }
-  }, [settings.adminSecretToken]);
+  }, []);
 
   // Selected module for asset uploads
   const [uploadSelectedModule, setUploadSelectedModule] = useState(modules[0]?.id || 'robowars');
@@ -196,9 +198,9 @@ export default function AdminPortalPage({ onBackToHome }: AdminPortalPageProps) 
   const selectedModule = modules.find(m => m.id === uploadSelectedModule);
   const selectedModuleAssets = settings.moduleCustomAssets[uploadSelectedModule] || {};
 
-  // Generate unique link
+  // Generate admin portal link (credentials are always required at the gate)
   const currentHost = window.location.origin + window.location.pathname;
-  const uniqueAdminPortalUrl = `${currentHost}#/${settings.portalCustomUrl}?key=${settings.adminSecretToken}`;
+  const uniqueAdminPortalUrl = `${currentHost}#/${settings.portalCustomUrl}`;
 
   const handleCopyPortalLink = () => {
     navigator.clipboard.writeText(uniqueAdminPortalUrl);
@@ -228,42 +230,20 @@ export default function AdminPortalPage({ onBackToHome }: AdminPortalPageProps) 
     e.preventDefault();
     setGateError(null);
 
-    const id = loginId.trim();
-    const password = loginPass.trim();
-    if (!id || !password) {
-      setGateError('Enter both your Admin ID and your password.');
-      return;
-    }
-
-    const knownAdminIds = Array.from(new Set([
-      settings.adminLoginId,
-      DEFAULT_ADMIN_LOGIN_ID,
-      ...DEFAULT_ADMIN_EMAILS,
-      'admin@hurc.habib.edu.pk',
-      'admin'
-    ]))
-      .filter(Boolean)
-      .map(value => value.toLowerCase());
-
-    if (!knownAdminIds.includes(id.toLowerCase())) {
-      setGateError('That Admin ID is not on the organizer list. Use an authorized organizer email address.');
+    const username = loginId.trim();
+    const password = loginPass;
+    if (!username || !password) {
+      setGateError('Enter both your Username and Password.');
       return;
     }
 
     setIsSigningIn(true);
     try {
-      // 1. Portal secret key — works even without a Firebase organizer account.
-      if (settings.adminSecretToken && password === settings.adminSecretToken) {
+      if (username === ADMIN_USERNAME && password === ADMIN_PASSWORD) {
         unlockPortal();
         return;
       }
-      // 2. Firebase organizer credentials. Signing in this way additionally
-      //    authorizes cloud writes (approving and deleting registrations).
-      await signIn(id, password);
-      unlockPortal();
-    } catch (err) {
-      console.error(err);
-      setGateError('Invalid Admin ID or password. Check your credentials, or use the portal secret key shown in Platform Settings.');
+      setGateError('Invalid username or password.');
     } finally {
       setIsSigningIn(false);
     }
@@ -506,27 +486,29 @@ export default function AdminPortalPage({ onBackToHome }: AdminPortalPageProps) 
             </div>
           </div>
 
-          {/* Unique Link Bar */}
-          <div className="w-full lg:w-auto lg:max-w-md bg-[#130904] p-3 rounded-2xl border border-amber-950 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-            <div className="text-xs text-stone-300 min-w-0 flex-1">
-              <span className="text-[10px] text-orange-400 font-bold uppercase block">Unique Admin Portal URL:</span>
-              <span className="font-mono text-[11px] text-stone-400 block break-all max-h-16 overflow-y-auto no-scrollbar leading-relaxed">
-                {uniqueAdminPortalUrl}
-              </span>
-            </div>
+          {/* Portal Link Bar — shown only after signing in */}
+          {isAuthorized && (
+            <div className="w-full lg:w-auto lg:max-w-md bg-[#130904] p-3 rounded-2xl border border-amber-950 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <div className="text-xs text-stone-300 min-w-0 flex-1">
+                <span className="text-[10px] text-orange-400 font-bold uppercase block">Admin Portal URL:</span>
+                <span className="font-mono text-[11px] text-stone-400 block break-all max-h-16 overflow-y-auto no-scrollbar leading-relaxed">
+                  {uniqueAdminPortalUrl}
+                </span>
+              </div>
 
-            <button
-              onClick={handleCopyPortalLink}
-              className="w-full sm:w-auto px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-[0_0_12px_rgba(249,115,22,0.4)] shrink-0 cursor-pointer"
-            >
-              {copiedLink ? <Check className="w-4 h-4 text-white" /> : <Copy className="w-4 h-4" />}
-              <span>{copiedLink ? 'Link Copied!' : 'Copy Unique Link'}</span>
-            </button>
-          </div>
+              <button
+                onClick={handleCopyPortalLink}
+                className="w-full sm:w-auto px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-[0_0_12px_rgba(249,115,22,0.4)] shrink-0 cursor-pointer"
+              >
+                {copiedLink ? <Check className="w-4 h-4 text-white" /> : <Copy className="w-4 h-4" />}
+                <span>{copiedLink ? 'Link Copied!' : 'Copy Portal Link'}</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Access Gate: an Admin ID + password are required on every new session */}
+      {/* Access Gate: Username + Password are required on every session */}
       {!isAuthorized ? (
         <div className="max-w-md mx-auto my-8 sm:my-12 p-6 sm:p-8 rounded-3xl bg-[#190e08] border border-amber-950/90 shadow-2xl">
           <div className="text-center">
@@ -534,17 +516,17 @@ export default function AdminPortalPage({ onBackToHome }: AdminPortalPageProps) 
               <Lock className="w-7 h-7" />
             </div>
             <h2 className="font-display text-xl sm:text-2xl font-black uppercase text-white mb-2">
-              Organizer Sign In Required
+              Admin Sign In Required
             </h2>
             <p className="text-xs text-stone-400 mb-6">
-              This area is for the HURC organizing team. Enter your Admin ID and password — the portal stays locked until you do.
+              This area is restricted to the HURC organizing team. Enter your username and password to continue.
             </p>
           </div>
 
           <form onSubmit={handleAdminSignIn} className="space-y-4">
             <div>
               <label className="block text-[11px] font-bold text-stone-300 mb-1.5 uppercase tracking-wider">
-                Admin ID
+                Username
               </label>
               <div className="relative">
                 <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-500" />
@@ -553,7 +535,7 @@ export default function AdminPortalPage({ onBackToHome }: AdminPortalPageProps) 
                   value={loginId}
                   onChange={(e) => setLoginId(e.target.value)}
                   autoComplete="username"
-                  placeholder="organizer@habib.edu.pk"
+                  placeholder="Enter admin username"
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#110804] border border-amber-950 text-xs sm:text-sm text-stone-200 placeholder:text-stone-600 focus:outline-none focus:border-orange-500"
                 />
               </div>
@@ -570,7 +552,7 @@ export default function AdminPortalPage({ onBackToHome }: AdminPortalPageProps) 
                   value={loginPass}
                   onChange={(e) => setLoginPass(e.target.value)}
                   autoComplete="current-password"
-                  placeholder="Organizer password or portal secret key"
+                  placeholder="Enter admin password"
                   className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-[#110804] border border-amber-950 text-xs sm:text-sm text-stone-200 placeholder:text-stone-600 focus:outline-none focus:border-orange-500"
                 />
                 <button
@@ -598,17 +580,6 @@ export default function AdminPortalPage({ onBackToHome }: AdminPortalPageProps) 
               {isSigningIn ? 'Verifying…' : 'Sign In to Admin Portal'}
             </button>
           </form>
-
-          <div className="mt-5 pt-4 border-t border-amber-950 space-y-2">
-            <p className="text-[11px] text-stone-500 leading-relaxed">
-              <strong className="text-stone-400">Tips:</strong> the Admin ID is an authorized organizer email. If you do not have a
-              Firebase organizer account yet, type the Admin ID configured in Platform Settings and use the{' '}
-              <strong className="text-stone-400">portal secret key</strong> as the password.
-            </p>
-            <p className="text-[11px] text-stone-500 leading-relaxed">
-              Signing in with your Firebase organizer account also authorizes approvals and database deletions.
-            </p>
-          </div>
         </div>
       ) : (
         <>
@@ -623,7 +594,7 @@ export default function AdminPortalPage({ onBackToHome }: AdminPortalPageProps) 
                   {userProfile?.displayName || userProfile?.email || currentUser?.email || 'Organizer session'}
                 </div>
                 <div className="text-[11px] text-stone-400 truncate">
-                  Admin ID: {loginId || userProfile?.email || currentUser?.email || settings.adminLoginId}
+                  Admin Username: {loginId || ADMIN_USERNAME}
                   {isAdmin ? ' • Firebase organizer' : ''}
                 </div>
               </div>
