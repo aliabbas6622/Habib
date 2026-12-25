@@ -357,7 +357,7 @@ export default function ModuleDetailView({
             </h2>
           </div>
           <p className="text-stone-400 text-xs sm:text-sm mb-6 leading-relaxed">
-            Choose one of the three Hackathon streams during registration and enter the problem statement you choose from your selected stream.
+            The rulebook has been uploaded, and on the event day, any one of the streams will be given to every participating team.
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">

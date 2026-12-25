@@ -15,8 +15,7 @@ import {
   Info,
   Mail,
   Eye,
-  DollarSign,
-  Layers
+  DollarSign
 } from 'lucide-react';
 import { TeamRegistrationData, AmbassadorRegistrationData } from '../types';
 import { useCompetition } from '../context/CompetitionContext';
@@ -42,7 +41,7 @@ export default function RegistrationPage({
   initialSelectedModuleId,
   onSaveRegistration
 }: RegistrationPageProps) {
-  const { modules, hackathonStreams, settings, saveRegistration, lastDispatchedEmail, logoUrl } = useCompetition();
+  const { modules, settings, saveRegistration, lastDispatchedEmail, logoUrl } = useCompetition();
   const { currentUser, userProfile } = useAuth();
 
   const [activeTab, setActiveTab] = useState<'team' | 'ambassador'>('team');
@@ -70,10 +69,6 @@ export default function RegistrationPage({
       );
     }
   }, [initialSelectedModuleId, modules]);
-
-  // Hackathon Stream & Problem Statement
-  const [selectedHackathonStreamId, setSelectedHackathonStreamId] = useState<string>('');
-  const [hackathonProblemStatement, setHackathonProblemStatement] = useState<string>('');
 
   // Team Form State
   const [teamName, setTeamName] = useState('');
@@ -394,20 +389,9 @@ export default function RegistrationPage({
     if (modId === 'drone-workshop' || modId === 'hackathon') {
       if (selectedModules.includes(modId)) {
         setSelectedModules([]);
-        if (modId === 'hackathon') {
-          setSelectedHackathonStreamId('');
-          setHackathonProblemStatement('');
-        }
       } else {
         // Standalone modules cannot be combined
         setSelectedModules([modId]);
-        if (modId === 'hackathon' && memberCount > 4) {
-          setMemberCount(4);
-        }
-        if (modId !== 'hackathon') {
-          setSelectedHackathonStreamId('');
-          setHackathonProblemStatement('');
-        }
       }
       return;
     }
@@ -415,8 +399,6 @@ export default function RegistrationPage({
     // If a standalone module was selected and user clicks another module, replace it
     if (selectedModules.includes('drone-workshop') || selectedModules.includes('hackathon')) {
       setSelectedModules([modId]);
-      setSelectedHackathonStreamId('');
-      setHackathonProblemStatement('');
       if (memberCount < 3) {
         setMemberCount(3);
       }
@@ -465,17 +447,6 @@ export default function RegistrationPage({
       return;
     }
 
-    if (isHackathon) {
-      if (!selectedHackathonStreamId) {
-        setErrorMessage('Please select a Hackathon stream.');
-        return;
-      }
-      if (!hackathonProblemStatement.trim()) {
-        setErrorMessage('Please write the problem statement you chose for your selected Hackathon stream.');
-        return;
-      }
-    }
-
     if (!isSingleParticipantModule && !teamName.trim()) {
       setErrorMessage('Please enter your Team Name.');
       return;
@@ -500,7 +471,7 @@ export default function RegistrationPage({
     }
 
     // Check required additional members
-    const actualMemberCount = isSingleParticipantModule ? 1 : (isHackathon ? Math.min(Math.max(memberCount, 1), 4) : memberCount);
+    const actualMemberCount = isSingleParticipantModule ? 1 : (isHackathon ? Math.min(Math.max(memberCount, 1), 5) : memberCount);
     const requiredMemberCount = actualMemberCount - 1; // e.g. 3 members total = 2 additional
     for (let i = 0; i < requiredMemberCount; i++) {
       const m = members[i];
@@ -522,13 +493,6 @@ export default function RegistrationPage({
     const regId = `HURC-2027-TEAM-${Math.floor(1000 + Math.random() * 9000)}`;
     const now = new Date().toISOString().replace('T', ' ').substring(0, 16);
 
-    const chosenStream = isHackathon
-      ? hackathonStreams.find(s => s.id === selectedHackathonStreamId)
-      : undefined;
-    const chosenStreamLabel = chosenStream
-      ? `${chosenStream.label}: ${chosenStream.name?.trim() || 'Coming Soon'}`
-      : undefined;
-
     const newRegistration: TeamRegistrationData = {
       id: regId,
       timestamp: now,
@@ -537,9 +501,6 @@ export default function RegistrationPage({
       teamName,
       memberCount: actualMemberCount,
       promoCode: promoCode.trim() || undefined,
-      hackathonStreamId: isHackathon ? selectedHackathonStreamId : undefined,
-      hackathonStreamName: chosenStreamLabel,
-      hackathonProblemStatement: isHackathon ? hackathonProblemStatement.trim() : undefined,
       leader: {
         fullName: leaderFullName,
         fatherName: leaderFatherName,
@@ -862,103 +823,6 @@ export default function RegistrationPage({
                 );
               })}
             </div>
-
-            {/* Hackathon Stream Selection & Problem Statement */}
-            {isHackathon && (
-              <div className="mt-6 pt-6 border-t border-amber-950/80 space-y-5 animate-in fade-in">
-                <div>
-                  <label className="block text-sm font-bold text-white uppercase tracking-wide">
-                    Select Hackathon Stream <span className="text-orange-500">*</span>
-                  </label>
-                  <p className="text-xs text-stone-400 mt-0.5">
-                    Pick one of the three Hackathon streams, then manually write the problem statement you chose.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                  {hackathonStreams.map((stream) => {
-                    const isStreamSelected = selectedHackathonStreamId === stream.id;
-                    const displayName = stream.name?.trim() || 'Coming Soon';
-
-                    return (
-                      <div
-                        key={stream.id}
-                        id={`select-hackathon-${stream.id}`}
-                        onClick={() => {
-                          setSelectedHackathonStreamId(stream.id);
-                          setErrorMessage(null);
-                        }}
-                        className={`rounded-xl border overflow-hidden transition-all cursor-pointer flex flex-col ${
-                          isStreamSelected
-                            ? 'bg-[#29160c] border-orange-500 shadow-[0_0_15px_rgba(249,115,22,0.2)]'
-                            : 'bg-[#150c07] border-amber-950/70 hover:border-amber-800/80 hover:bg-[#1d1009]'
-                        }`}
-                      >
-                        {stream.imageUrl && (
-                          <div className="h-24 w-full overflow-hidden bg-[#120804] border-b border-amber-950/60">
-                            <img
-                              src={stream.imageUrl}
-                              alt={`${stream.label}: ${displayName}`}
-                              className="w-full h-full object-cover"
-                              referrerPolicy="no-referrer"
-                            />
-                          </div>
-                        )}
-                        <div className="p-3.5 flex items-start gap-2.5">
-                          {isStreamSelected ? (
-                            <CheckSquare className="w-4 h-4 text-orange-500 shrink-0 mt-0.5" />
-                          ) : (
-                            <Square className="w-4 h-4 text-stone-600 shrink-0 mt-0.5" />
-                          )}
-                          <div className="min-w-0">
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-orange-400">
-                              <Layers className="w-3 h-3" />
-                              {stream.label}
-                            </span>
-                            <div className="text-sm font-semibold text-stone-100 mt-0.5 break-words">
-                              {displayName}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {selectedHackathonStreamId ? (
-                  <div className="p-4 rounded-xl bg-[#140b06] border border-orange-500/30 space-y-2 animate-in fade-in">
-                    <label
-                      htmlFor="input-hackathon-problem-statement"
-                      className="block text-xs font-semibold text-stone-200"
-                    >
-                      Problem Statement You Chose <span className="text-orange-500">*</span>
-                    </label>
-                    <p className="text-[11px] text-stone-400">
-                      Selected stream:{' '}
-                      <strong className="text-orange-400">
-                        {(() => {
-                          const s = hackathonStreams.find(item => item.id === selectedHackathonStreamId);
-                          return s ? `${s.label}: ${s.name?.trim() || 'Coming Soon'}` : selectedHackathonStreamId;
-                        })()}
-                      </strong>
-                    </p>
-                    <textarea
-                      id="input-hackathon-problem-statement"
-                      required
-                      rows={3}
-                      value={hackathonProblemStatement}
-                      onChange={(e) => setHackathonProblemStatement(e.target.value)}
-                      placeholder="Manually write the problem statement you chose from this stream..."
-                      className="w-full px-4 py-2.5 rounded-xl bg-[#120804] border border-amber-950 focus:border-orange-500 focus:outline-none text-stone-100 text-sm"
-                    />
-                  </div>
-                ) : (
-                  <p className="text-xs text-stone-500 italic">
-                    Select a stream above to enter the problem statement you chose.
-                  </p>
-                )}
-              </div>
-            )}
           </div>
 
           {/* STEP 2: Team Details */}
@@ -1007,7 +871,7 @@ export default function RegistrationPage({
                 <div>
                   <label className="block text-xs font-semibold text-stone-300 mb-1.5">
                     {isHackathon 
-                      ? 'Total Team Members (Leader + up to 3 Members)'
+                      ? 'Total Team Members (Leader + up to 4 Members)'
                       : 'Total Team Members (Leader + Members: 3 to 5)'} <span className="text-orange-500">*</span>
                   </label>
                   {isHackathon ? (
@@ -1021,6 +885,7 @@ export default function RegistrationPage({
                       <option value={2}>2 Members (Leader + 1 Member)</option>
                       <option value={3}>3 Members (Leader + 2 Members)</option>
                       <option value={4}>4 Members (Leader + 3 Members)</option>
+                      <option value={5}>5 Members (Leader + 4 Members)</option>
                     </select>
                   ) : (
                     <select

@@ -318,9 +318,9 @@ export const COMPETITION_MODULES: CompetitionModule[] = [
     isStandalone: true,
     tagline: 'Build. Innovate. Compete.',
     description:
-      'Coming Soon — Full details, rules, and registration for the HURC 2027 Hackathon will be announced shortly. Stay tuned for an exciting innovation challenge open to all university teams.',
+      'Open to university teams across Pakistan, the HURC 2027 Hackathon challenges participants to build and innovate under real-world constraints. The rulebook has been uploaded, and on the event day, any one of the streams will be given to every participating team.',
     specs: {
-      teamSize: '1 - 4 Members (Leader + up to 3 Members)',
+      teamSize: '1 - 5 Members (Leader + up to 4 Members)',
       robotWeight: 'N/A',
       dimensions: 'N/A',
       arenaSize: 'Coming Soon',
